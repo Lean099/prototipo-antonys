@@ -24,6 +24,8 @@ import DeleteCategoryModal from './admin/modals/DeleteCategoryModal';
 import UserModal from './admin/modals/UserModal';
 import OrderDetailModal from './OrderDetailModal';
 import AdminOrders from './admin/pages/AdminOrders';
+import ResetPassword from './ResetPassword/ResetPassword';
+import ModalForgotPassword from './Navbar/ModalForgotPassword';
 
 const AppContent = () => {
   const location = useLocation();
@@ -50,6 +52,7 @@ const AppContent = () => {
           <Route path="settings" element={<Settings />} />
         </Route>
         <Route path="/" element={<Home />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/contacto" element={<Contact />} />
         <Route
@@ -74,6 +77,7 @@ const AppContent = () => {
 
       <ModalLogin />
       <ModalSignUp />
+      <ModalForgotPassword />
       <DeleteAddressModal />
       <ProductModal />
       <DeleteProductModal />

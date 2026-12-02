@@ -5,6 +5,7 @@ import ShippingSelector from './ShippingSelector';
 import OrderNotes from './OrderNotes';
 import PaymentMethods from './PaymentMethods';
 import OrderSuccess from './OrderSuccess';
+import { getBusinessSettings } from '../../components/admin/services/businessSettingsService';
 
 import { useCartStore } from '../../store/useCartStore';
 import { useCheckoutStore } from '../../store/useCheckoutStore';
@@ -29,11 +30,34 @@ const Checkout = () => {
   const [isCreatingOrder, setIsCreatingOrder] = useState(false);
   const [createdOrder, setCreatedOrder] = useState(null);
 
+  const [deliveryFee, setDeliveryFee] = useState(null);
+  const [settingsError, setSettingsError] = useState(false);
+
+  const subtotal = getTotal();
+
+  const shippingCost = deliveryOption === 'delivery' ? (deliveryFee ?? 0) : 0;
+
+  const total = subtotal + shippingCost;
+
   useEffect(() => {
     if (!user) {
       openModal('login');
     }
   }, [user, openModal]);
+
+  useEffect(() => {
+    const fetchBusinessSettings = async () => {
+      try {
+        const data = await getBusinessSettings();
+        setDeliveryFee(Number(data.delivery_fee));
+      } catch (error) {
+        console.error('Error al obtener el costo de envío:', error);
+        setSettingsError(true);
+      }
+    };
+
+    fetchBusinessSettings();
+  }, []);
 
   const handleCreateOrder = async () => {
     if (!user) return;
@@ -50,6 +74,11 @@ const Checkout = () => {
 
     if (deliveryOption === 'delivery' && !selectedAddressId) {
       console.error('No se seleccionó una dirección');
+      return;
+    }
+
+    if (deliveryOption === 'delivery' && (deliveryFee === null || settingsError)) {
+      console.error('No se pudo obtener el costo de envío.');
       return;
     }
 
@@ -157,9 +186,25 @@ const Checkout = () => {
 
         <div className="divider my-4" />
 
-        <div className="flex justify-between font-extrabold text-xl">
-          <span>Total</span>
-          <span>${getTotal().toLocaleString()}</span>
+        <div className="space-y-3">
+          <div className="flex justify-between text-sm">
+            <span className="opacity-70">Subtotal</span>
+            <span>${subtotal.toLocaleString('es-AR')}</span>
+          </div>
+
+          {deliveryOption === 'delivery' && (
+            <div className="flex justify-between text-sm">
+              <span className="opacity-70">Costo de envío</span>
+              <span>{deliveryFee === null ? 'Calculando...' : `$${shippingCost.toLocaleString('es-AR')}`}</span>
+            </div>
+          )}
+
+          <div className="divider my-2" />
+
+          <div className="flex justify-between font-extrabold text-xl">
+            <span>Total</span>
+            <span>${total.toLocaleString('es-AR')}</span>
+          </div>
         </div>
       </div>
 
@@ -173,12 +218,25 @@ const Checkout = () => {
             <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
               <hr className="my-10 border-base-300" />
 
-              <PaymentMethods
-                cart={cart}
-                total={getTotal()}
-                onConfirm={handleCreateOrder}
-                isCreatingOrder={isCreatingOrder}
-              />
+              {deliveryOption === 'delivery' && deliveryFee === null ? (
+                settingsError ? (
+                  <div className="alert alert-error">
+                    <span>No se pudo obtener el costo de envío. Recargá la página para intentarlo nuevamente.</span>
+                  </div>
+                ) : (
+                  <div className="flex justify-center items-center gap-3 py-6">
+                    <span className="loading loading-spinner loading-md"></span>
+                    <span>Cargando costo de envío...</span>
+                  </div>
+                )
+              ) : (
+                <PaymentMethods
+                  cart={cart}
+                  total={total}
+                  onConfirm={handleCreateOrder}
+                  isCreatingOrder={isCreatingOrder}
+                />
+              )}
             </div>
           )}
         </>

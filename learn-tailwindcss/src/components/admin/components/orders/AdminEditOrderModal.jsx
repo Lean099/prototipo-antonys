@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { useMenuStore } from '../../../../store/useMenuStore';
+import { getBusinessSettings } from '../../services/businessSettingsService';
 
 const API_URL = import.meta.env.VITE_API_URL;
-const DELIVERY_FEE = 1000;
 
 const formatPrice = (value) =>
   new Intl.NumberFormat('es-AR', {
@@ -75,6 +75,10 @@ const AdminEditOrderModal = ({ order, onClose, onUpdated }) => {
   const [loadingAddresses, setLoadingAddresses] = useState(false);
   const [addressError, setAddressError] = useState('');
 
+  const [currentDeliveryFee, setCurrentDeliveryFee] = useState(null);
+  const [loadingDeliveryFee, setLoadingDeliveryFee] = useState(true);
+  const [deliveryFeeError, setDeliveryFeeError] = useState(false);
+
   useEffect(() => {
     if (!order) return;
 
@@ -107,6 +111,39 @@ const AdminEditOrderModal = ({ order, onClose, onUpdated }) => {
     setError('');
     setSuccess('');
   }, [order]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadDeliveryFee = async () => {
+      setLoadingDeliveryFee(true);
+      setDeliveryFeeError(false);
+
+      try {
+        const data = await getBusinessSettings();
+
+        if (!cancelled) {
+          setCurrentDeliveryFee(Number(data.delivery_fee));
+        }
+      } catch (error) {
+        console.error('Error al obtener el costo de envío:', error);
+
+        if (!cancelled) {
+          setDeliveryFeeError(true);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingDeliveryFee(false);
+        }
+      }
+    };
+
+    loadDeliveryFee();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [order?.id]);
 
   useEffect(() => {
     if (!order?.id || !order?.user_id) {
@@ -262,7 +299,13 @@ const AdminEditOrderModal = ({ order, onClose, onUpdated }) => {
     [items, productById],
   );
 
-  const deliveryFee = form.order_type === 'delivery' ? DELIVERY_FEE : 0;
+  const deliveryFee =
+    form.order_type !== 'delivery'
+      ? 0
+      : order?.order_type === 'delivery'
+        ? Number(order.delivery_fee ?? 0)
+        : (currentDeliveryFee ?? 0);
+
   const total = subtotal + deliveryFee;
 
   const updateField = (field, value) => {
@@ -369,6 +412,15 @@ const AdminEditOrderModal = ({ order, onClose, onUpdated }) => {
 
     if (['delivery', 'pickup'].includes(form.order_type) && !form.customer_phone.trim()) {
       setError('El teléfono es obligatorio para envíos y retiros.');
+      return;
+    }
+
+    if (
+      form.order_type === 'delivery' &&
+      order.order_type !== 'delivery' &&
+      (currentDeliveryFee === null || deliveryFeeError)
+    ) {
+      setError('No se pudo obtener el costo de envío actual. No se puede guardar el pedido como envío a domicilio.');
       return;
     }
 
@@ -981,7 +1033,18 @@ const AdminEditOrderModal = ({ order, onClose, onUpdated }) => {
 
               <div className="flex justify-between gap-4">
                 <span>Envío</span>
-                <span>{formatPrice(deliveryFee)}</span>
+
+                <span>
+                  {form.order_type !== 'delivery'
+                    ? formatPrice(0)
+                    : order?.order_type === 'delivery'
+                      ? formatPrice(deliveryFee)
+                      : loadingDeliveryFee
+                        ? 'Calculando...'
+                        : deliveryFeeError
+                          ? 'No disponible'
+                          : formatPrice(deliveryFee)}
+                </span>
               </div>
 
               <div className="divider my-1" />
@@ -1001,7 +1064,16 @@ const AdminEditOrderModal = ({ order, onClose, onUpdated }) => {
                 Cancelar
               </button>
 
-              <button type="submit" className="btn btn-primary" disabled={saving || loadingProducts || !items.length}>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={
+                  saving ||
+                  loadingProducts ||
+                  !items.length ||
+                  (form.order_type === 'delivery' && order?.order_type !== 'delivery' && loadingDeliveryFee)
+                }
+              >
                 {saving ? (
                   <>
                     <span className="loading loading-spinner loading-sm" />

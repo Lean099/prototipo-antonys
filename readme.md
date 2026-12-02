@@ -1,9 +1,10 @@
 # Como probar el prototipo:
 
 Dentro de nuestro proyecto hay dos carpetas:
+
 - **antonys (principal-proyecto)**
-	- **learn-tailwindcss (frontend)** :fa-desktop:
-	- **backend (servidor-backend)** :fa-server:
+  - **learn-tailwindcss (frontend)** :fa-desktop:
+  - **backend (servidor-backend)** :fa-server:
 
 # FRONTEND
 
@@ -26,7 +27,6 @@ Una vez dentro ya podemos ejecutar el siguiente comando para que se nos instalen
 Una vez terminen de instalarse las dependencias ya podemos correr el frontend con el siguiente comando:
 
 **npm run dev**
-
 
 # BACKEND
 
@@ -59,6 +59,3 @@ Cuando se terminen de instalar las dependencias ya podemos levantar nuestro serv
 ```bash
 uvicorn main:app --reload --port 8000
 ```
-
-
-

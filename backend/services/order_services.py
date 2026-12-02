@@ -18,14 +18,12 @@ from models.address_model import Address
 from schemas.order_schema import (
     AdminOrderCreate,
     AdminOrderUpdate,
-    OrderBulkNotesUpdate
+    OrderBulkNotesUpdate,
 )
+from services.business_settings_service import getOrCreateBusinessSettings
 from utils.hashPassword import hash_password
 
 from sqlalchemy import text
-
-
-DELIVERY_FEE = Decimal("1000.00")
 
 
 def touch_order(order):
@@ -43,15 +41,10 @@ def createOrder(data, db: Session):
         # 1. Verificar usuario
         # -----------------------------------------
 
-        user = db.query(User).filter(
-            User.id == data.user_id
-        ).first()
+        user = db.query(User).filter(User.id == data.user_id).first()
 
         if not user:
-            raise HTTPException(
-                status_code=404,
-                detail="Usuario no encontrado"
-            )
+            raise HTTPException(status_code=404, detail="Usuario no encontrado")
 
         # -----------------------------------------
         # 2. Verificar dirección
@@ -64,19 +57,17 @@ def createOrder(data, db: Session):
             if not data.address_id:
                 raise HTTPException(
                     status_code=400,
-                    detail="La entrega a domicilio requiere una dirección"
+                    detail="La entrega a domicilio requiere una dirección",
                 )
 
-            address = db.query(Address).filter(
-                Address.id == data.address_id,
-                Address.user_id == data.user_id
-            ).first()
+            address = (
+                db.query(Address)
+                .filter(Address.id == data.address_id, Address.user_id == data.user_id)
+                .first()
+            )
 
             if not address:
-                raise HTTPException(
-                    status_code=404,
-                    detail="Dirección no encontrada"
-                )
+                raise HTTPException(status_code=404, detail="Dirección no encontrada")
 
         # -----------------------------------------
         # 3. Crear datos de la orden
@@ -87,20 +78,20 @@ def createOrder(data, db: Session):
 
         for item_data in data.items:
 
-            product = db.query(Product).filter(
-                Product.id == item_data.product_id
-            ).first()
+            product = (
+                db.query(Product).filter(Product.id == item_data.product_id).first()
+            )
 
             if not product:
                 raise HTTPException(
                     status_code=404,
-                    detail=f"Producto no encontrado: {item_data.product_id}"
+                    detail=f"Producto no encontrado: {item_data.product_id}",
                 )
 
             if not product.is_available:
                 raise HTTPException(
                     status_code=400,
-                    detail=f"El producto '{product.name}' no está disponible"
+                    detail=f"El producto '{product.name}' no está disponible",
                 )
 
             # -----------------------------------------
@@ -116,18 +107,21 @@ def createOrder(data, db: Session):
                 if not item_data.product_size_id:
                     raise HTTPException(
                         status_code=400,
-                        detail=f"El producto '{product.name}' requiere seleccionar un tamaño"
+                        detail=f"El producto '{product.name}' requiere seleccionar un tamaño",
                     )
 
-                product_size = db.query(ProductSize).filter(
-                    ProductSize.id == item_data.product_size_id,
-                    ProductSize.product_id == product.id
-                ).first()
+                product_size = (
+                    db.query(ProductSize)
+                    .filter(
+                        ProductSize.id == item_data.product_size_id,
+                        ProductSize.product_id == product.id,
+                    )
+                    .first()
+                )
 
                 if not product_size:
                     raise HTTPException(
-                        status_code=404,
-                        detail="Tamaño de producto no encontrado"
+                        status_code=404, detail="Tamaño de producto no encontrado"
                     )
 
                 unit_price = product_size.price
@@ -137,7 +131,7 @@ def createOrder(data, db: Session):
 
                 raise HTTPException(
                     status_code=400,
-                    detail=f"El producto '{product.name}' no tiene tamaños"
+                    detail=f"El producto '{product.name}' no tiene tamaños",
                 )
 
             # -----------------------------------------
@@ -155,7 +149,7 @@ def createOrder(data, db: Session):
                 unit_price=unit_price,
                 quantity=item_data.quantity,
                 subtotal=item_subtotal,
-                notes=item_data.notes
+                notes=item_data.notes,
             )
 
             order_items.append(order_item)
@@ -164,11 +158,11 @@ def createOrder(data, db: Session):
         # 6. Calcular envío
         # -----------------------------------------
 
-        delivery_fee = (
-            DELIVERY_FEE
-            if data.order_type == "delivery"
-            else Decimal("0.00")
-        )
+        if data.order_type == "delivery":
+            settings = getOrCreateBusinessSettings(db)
+            delivery_fee = settings.delivery_fee
+        else:
+            delivery_fee = Decimal("0.00")
 
         total = subtotal + delivery_fee
 
@@ -179,37 +173,26 @@ def createOrder(data, db: Session):
         new_order = Order(
             user_id=user.id,
             address_id=address.id if address else None,
-
             customer_username=user.username,
             customer_email=user.email,
             customer_phone=user.phone,
-
             status="pending",
             payment_method=data.payment_method,
             payment_status="pending",
-
             subtotal=subtotal,
             delivery_fee=delivery_fee,
             total=total,
-
             notes=data.notes,
-
             order_type=data.order_type,
             order_source="customer",
-
-            table_number=(
-                data.table_number
-                if data.order_type == "table"
-                else None
-            ),
-
+            table_number=(data.table_number if data.order_type == "table" else None),
             delivery_street=address.street if address else None,
             delivery_number=address.street_number if address else None,
             delivery_details=address.details if address else None,
             delivery_neighborhood=address.neighborhood if address else None,
             delivery_latitude=address.latitude if address else None,
             delivery_longitude=address.longitude if address else None,
-            delivery_location_url=address.location_url if address else None
+            delivery_location_url=address.location_url if address else None,
         )
 
         db.add(new_order)
@@ -240,10 +223,7 @@ def createOrder(data, db: Session):
     except SQLAlchemyError:
         db.rollback()
 
-        raise HTTPException(
-            status_code=500,
-            detail="Error al crear la orden"
-        )
+        raise HTTPException(status_code=500, detail="Error al crear la orden")
 
 
 def adminCreateOrder(data: AdminOrderCreate, db: Session):
@@ -255,36 +235,26 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
         user = None
 
         if data.user_id:
-            user = db.query(User).filter(
-                User.id == data.user_id
-            ).first()
+            user = db.query(User).filter(User.id == data.user_id).first()
 
             if not user:
-                raise HTTPException(
-                    status_code=404,
-                    detail="Cliente no encontrado"
-                )
+                raise HTTPException(status_code=404, detail="Cliente no encontrado")
 
             if not user.is_active or user.deleted_at is not None:
                 raise HTTPException(
-                    status_code=400,
-                    detail="El cliente no tiene una cuenta activa"
+                    status_code=400, detail="El cliente no tiene una cuenta activa"
                 )
 
         else:
             guest_username = "consumidor_ocasional"
             guest_email = "consumidor-ocasional@antony.local"
 
-            user = db.query(User).filter(
-                User.username == guest_username
-            ).first()
+            user = db.query(User).filter(User.username == guest_username).first()
 
             if user is None:
                 # Evitar colisionar con otro usuario que tenga
                 # reservado el email del usuario genérico.
-                email_in_use = db.query(User).filter(
-                    User.email == guest_email
-                ).first()
+                email_in_use = db.query(User).filter(User.email == guest_email).first()
 
                 if email_in_use:
                     raise HTTPException(
@@ -292,7 +262,7 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
                         detail=(
                             "El email reservado para el usuario "
                             "ocasional ya está en uso."
-                        )
+                        ),
                     )
 
                 # No guardamos la contraseña original.
@@ -303,7 +273,7 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
                     email=guest_email,
                     password=hash_password(random_password),
                     role="customer",
-                    is_active=True
+                    is_active=True,
                 )
 
                 db.add(user)
@@ -315,7 +285,7 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
                     detail=(
                         "El usuario de pedidos ocasionales está "
                         "inactivo. Revisá su estado en la base de datos."
-                    )
+                    ),
                 )
 
         # -----------------------------------------
@@ -325,10 +295,11 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
         address = None
 
         if data.order_type == "delivery" and data.address_id:
-            address = db.query(Address).filter(
-                Address.id == data.address_id,
-                Address.user_id == user.id
-            ).first()
+            address = (
+                db.query(Address)
+                .filter(Address.id == data.address_id, Address.user_id == user.id)
+                .first()
+            )
 
             if not address:
                 raise HTTPException(
@@ -336,7 +307,7 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
                     detail=(
                         "La dirección no existe o no pertenece "
                         "al cliente seleccionado."
-                    )
+                    ),
                 )
 
         # Si se envía una dirección guardada, usamos sus datos.
@@ -357,8 +328,7 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
 
                 if not delivery_street or not delivery_number:
                     raise HTTPException(
-                        status_code=400,
-                        detail="El delivery requiere calle y número."
+                        status_code=400, detail="El delivery requiere calle y número."
                     )
 
                 delivery_details = (
@@ -369,15 +339,13 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
 
                 delivery_neighborhood = (
                     data.delivery_neighborhood.strip()
-                    if data.delivery_neighborhood
-                    and data.delivery_neighborhood.strip()
+                    if data.delivery_neighborhood and data.delivery_neighborhood.strip()
                     else None
                 )
 
                 delivery_location_url = (
                     data.delivery_location_url.strip()
-                    if data.delivery_location_url
-                    and data.delivery_location_url.strip()
+                    if data.delivery_location_url and data.delivery_location_url.strip()
                     else None
                 )
 
@@ -432,26 +400,20 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
         subtotal = Decimal("0.00")
 
         for item_data in data.items:
-            product = db.query(Product).filter(
-                Product.id == item_data.product_id
-            ).first()
+            product = (
+                db.query(Product).filter(Product.id == item_data.product_id).first()
+            )
 
             if not product:
                 raise HTTPException(
                     status_code=404,
-                    detail=(
-                        f"Producto no encontrado: "
-                        f"{item_data.product_id}"
-                    )
+                    detail=(f"Producto no encontrado: " f"{item_data.product_id}"),
                 )
 
             if not product.is_available:
                 raise HTTPException(
                     status_code=400,
-                    detail=(
-                        f"El producto '{product.name}' "
-                        "no está disponible"
-                    )
+                    detail=(f"El producto '{product.name}' " "no está disponible"),
                 )
 
             product_size = None
@@ -465,18 +427,21 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
                         detail=(
                             f"El producto '{product.name}' "
                             "requiere seleccionar un tamaño"
-                        )
+                        ),
                     )
 
-                product_size = db.query(ProductSize).filter(
-                    ProductSize.id == item_data.product_size_id,
-                    ProductSize.product_id == product.id
-                ).first()
+                product_size = (
+                    db.query(ProductSize)
+                    .filter(
+                        ProductSize.id == item_data.product_size_id,
+                        ProductSize.product_id == product.id,
+                    )
+                    .first()
+                )
 
                 if not product_size:
                     raise HTTPException(
-                        status_code=404,
-                        detail="Tamaño de producto no encontrado"
+                        status_code=404, detail="Tamaño de producto no encontrado"
                     )
 
                 unit_price = product_size.price
@@ -485,10 +450,7 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
             elif item_data.product_size_id:
                 raise HTTPException(
                     status_code=400,
-                    detail=(
-                        f"El producto '{product.name}' "
-                        "no tiene tamaños"
-                    )
+                    detail=(f"El producto '{product.name}' " "no tiene tamaños"),
                 )
 
             item_subtotal = unit_price * item_data.quantity
@@ -496,15 +458,13 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
 
             order_item = OrderItem(
                 product_id=product.id,
-                product_size_id=(
-                    product_size.id if product_size else None
-                ),
+                product_size_id=(product_size.id if product_size else None),
                 product_name=product.name,
                 product_size_name=size_name,
                 unit_price=unit_price,
                 quantity=item_data.quantity,
                 subtotal=item_subtotal,
-                notes=item_data.notes
+                notes=item_data.notes,
             )
 
             order_items.append(order_item)
@@ -513,11 +473,11 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
         # 5. Calcular envío y total
         # -----------------------------------------
 
-        delivery_fee = (
-            DELIVERY_FEE
-            if data.order_type == "delivery"
-            else Decimal("0.00")
-        )
+        if data.order_type == "delivery":
+            settings = getOrCreateBusinessSettings(db)
+            delivery_fee = settings.delivery_fee
+        else:
+            delivery_fee = Decimal("0.00")
 
         total = subtotal + delivery_fee
 
@@ -528,38 +488,29 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
         new_order = Order(
             user_id=user.id,
             address_id=address.id if address else None,
-
             customer_username=customer_username,
             customer_email=customer_email,
             customer_phone=customer_phone,
-
             status="pending",
             payment_method=data.payment_method,
             payment_status="pending",
-
             subtotal=subtotal,
             delivery_fee=delivery_fee,
             total=total,
-
             notes=data.notes,
             order_type=data.order_type,
-
             # Siempre se creó desde el panel administrativo.
             order_source="employee",
-
             table_number=(
-                data.table_number.strip()
-                if data.order_type == "table"
-                else None
+                data.table_number.strip() if data.order_type == "table" else None
             ),
-
             delivery_street=delivery_street,
             delivery_number=delivery_number,
             delivery_details=delivery_details,
             delivery_neighborhood=delivery_neighborhood,
             delivery_latitude=delivery_latitude,
             delivery_longitude=delivery_longitude,
-            delivery_location_url=delivery_location_url
+            delivery_location_url=delivery_location_url,
         )
 
         db.add(new_order)
@@ -588,38 +539,28 @@ def adminCreateOrder(data: AdminOrderCreate, db: Session):
         db.rollback()
 
         raise HTTPException(
-            status_code=500,
-            detail="Error al crear el pedido administrativo"
+            status_code=500, detail="Error al crear el pedido administrativo"
         )
 
 
 def adminUpdateOrder(order_id: str, data: AdminOrderUpdate, db: Session):
     try:
         # 1. Buscar el pedido existente
-        order = db.query(Order).filter(
-            Order.id == order_id
-        ).first()
+        order = db.query(Order).filter(Order.id == order_id).first()
 
         if not order:
-            raise HTTPException(
-                status_code=404,
-                detail="Pedido no encontrado"
-            )
+            raise HTTPException(status_code=404, detail="Pedido no encontrado")
 
         # Normalizar la fecha esperada para comparar con el valor
         # almacenado directamente en SQLite.
         expected_date = data.expected_updated_at
 
-        expected_date_values = [
-            expected_date.strftime("%Y-%m-%d %H:%M:%S.%f")
-        ]
+        expected_date_values = [expected_date.strftime("%Y-%m-%d %H:%M:%S.%f")]
 
         # Los registros creados mediante server_default=func.now()
         # pueden estar almacenados sin microsegundos.
         if expected_date.microsecond == 0:
-            expected_date_values.append(
-                expected_date.strftime("%Y-%m-%d %H:%M:%S")
-            )
+            expected_date_values.append(expected_date.strftime("%Y-%m-%d %H:%M:%S"))
 
         claim_time = datetime.now(timezone.utc).replace(tzinfo=None)
 
@@ -637,39 +578,34 @@ def adminUpdateOrder(order_id: str, data: AdminOrderUpdate, db: Session):
         if result.rowcount != 1:
             db.rollback()
 
-            current_order = db.query(Order).filter(
-                Order.id == order_id
-            ).first()
+            current_order = db.query(Order).filter(Order.id == order_id).first()
 
             if current_order and current_order.status == "cancelled":
                 raise HTTPException(
                     status_code=409,
-                    detail="Este pedido fue cancelado mientras lo estabas editando. No se guardaron tus cambios."
+                    detail="Este pedido fue cancelado mientras lo estabas editando. No se guardaron tus cambios.",
                 )
 
             if not current_order:
-                raise HTTPException(
-                    status_code=404,
-                    detail="El pedido ya no existe."
-                )
+                raise HTTPException(status_code=404, detail="El pedido ya no existe.")
 
             raise HTTPException(
                 status_code=409,
-                detail="El pedido fue modificado por otra persona mientras lo estabas editando. No se guardaron tus cambios. Cerrá el formulario y volvé a abrir el pedido para revisar la versión actual."
+                detail="El pedido fue modificado por otra persona mientras lo estabas editando. No se guardaron tus cambios. Cerrá el formulario y volvé a abrir el pedido para revisar la versión actual.",
             )
 
         # Sincronizar la instancia ORM con la versión reclamada.
         db.refresh(order)
 
-
         # 2. Validar dirección guardada o manual
         address = None
 
         if data.order_type == "delivery" and data.address_id:
-            address = db.query(Address).filter(
-                Address.id == data.address_id,
-                Address.user_id == order.user_id
-            ).first()
+            address = (
+                db.query(Address)
+                .filter(Address.id == data.address_id, Address.user_id == order.user_id)
+                .first()
+            )
 
             if not address:
                 raise HTTPException(
@@ -677,7 +613,7 @@ def adminUpdateOrder(order_id: str, data: AdminOrderUpdate, db: Session):
                     detail=(
                         "La dirección no existe o no pertenece "
                         "al cliente del pedido."
-                    )
+                    ),
                 )
 
         if data.order_type == "delivery":
@@ -695,21 +631,18 @@ def adminUpdateOrder(order_id: str, data: AdminOrderUpdate, db: Session):
 
                 if not delivery_street or not delivery_number:
                     raise HTTPException(
-                        status_code=400,
-                        detail="El delivery requiere calle y número."
+                        status_code=400, detail="El delivery requiere calle y número."
                     )
 
                 delivery_details = (
                     data.delivery_details.strip()
-                    if data.delivery_details
-                    and data.delivery_details.strip()
+                    if data.delivery_details and data.delivery_details.strip()
                     else None
                 )
 
                 delivery_neighborhood = (
                     data.delivery_neighborhood.strip()
-                    if data.delivery_neighborhood
-                    and data.delivery_neighborhood.strip()
+                    if data.delivery_neighborhood and data.delivery_neighborhood.strip()
                     else None
                 )
 
@@ -718,8 +651,7 @@ def adminUpdateOrder(order_id: str, data: AdminOrderUpdate, db: Session):
 
                 delivery_location_url = (
                     data.delivery_location_url.strip()
-                    if data.delivery_location_url
-                    and data.delivery_location_url.strip()
+                    if data.delivery_location_url and data.delivery_location_url.strip()
                     else None
                 )
         else:
@@ -737,20 +669,20 @@ def adminUpdateOrder(order_id: str, data: AdminOrderUpdate, db: Session):
         subtotal = Decimal("0.00")
 
         for item_data in data.items:
-            product = db.query(Product).filter(
-                Product.id == item_data.product_id
-            ).first()
+            product = (
+                db.query(Product).filter(Product.id == item_data.product_id).first()
+            )
 
             if not product:
                 raise HTTPException(
                     status_code=404,
-                    detail=f"Producto no encontrado: {item_data.product_id}"
+                    detail=f"Producto no encontrado: {item_data.product_id}",
                 )
 
             if not product.is_available:
                 raise HTTPException(
                     status_code=400,
-                    detail=f"El producto '{product.name}' no está disponible"
+                    detail=f"El producto '{product.name}' no está disponible",
                 )
 
             product_size = None
@@ -764,18 +696,21 @@ def adminUpdateOrder(order_id: str, data: AdminOrderUpdate, db: Session):
                         detail=(
                             f"El producto '{product.name}' "
                             "requiere seleccionar un tamaño"
-                        )
+                        ),
                     )
 
-                product_size = db.query(ProductSize).filter(
-                    ProductSize.id == item_data.product_size_id,
-                    ProductSize.product_id == product.id
-                ).first()
+                product_size = (
+                    db.query(ProductSize)
+                    .filter(
+                        ProductSize.id == item_data.product_size_id,
+                        ProductSize.product_id == product.id,
+                    )
+                    .first()
+                )
 
                 if not product_size:
                     raise HTTPException(
-                        status_code=404,
-                        detail="Tamaño de producto no encontrado"
+                        status_code=404, detail="Tamaño de producto no encontrado"
                     )
 
                 unit_price = product_size.price
@@ -784,10 +719,7 @@ def adminUpdateOrder(order_id: str, data: AdminOrderUpdate, db: Session):
             elif item_data.product_size_id:
                 raise HTTPException(
                     status_code=400,
-                    detail=(
-                        f"El producto '{product.name}' "
-                        "no tiene tamaños"
-                    )
+                    detail=(f"El producto '{product.name}' " "no tiene tamaños"),
                 )
 
             item_subtotal = unit_price * item_data.quantity
@@ -796,24 +728,26 @@ def adminUpdateOrder(order_id: str, data: AdminOrderUpdate, db: Session):
             new_items.append(
                 OrderItem(
                     product_id=product.id,
-                    product_size_id=(
-                        product_size.id if product_size else None
-                    ),
+                    product_size_id=(product_size.id if product_size else None),
                     product_name=product.name,
                     product_size_name=size_name,
                     unit_price=unit_price,
                     quantity=item_data.quantity,
                     subtotal=item_subtotal,
-                    notes=item_data.notes
+                    notes=item_data.notes,
                 )
             )
 
         # 4. Recalcular el envío y el total
-        delivery_fee = (
-            DELIVERY_FEE
-            if data.order_type == "delivery"
-            else Decimal("0.00")
-        )
+        if data.order_type != "delivery":
+            delivery_fee = Decimal("0.00")
+
+        elif order.order_type == "delivery":
+            delivery_fee = order.delivery_fee
+
+        else:
+            settings = getOrCreateBusinessSettings(db)
+            delivery_fee = settings.delivery_fee
 
         total = subtotal + delivery_fee
 
@@ -864,9 +798,7 @@ def adminUpdateOrder(order_id: str, data: AdminOrderUpdate, db: Session):
         order.delivery_location_url = delivery_location_url
 
         order.table_number = (
-            data.table_number.strip()
-            if data.order_type == "table"
-            else None
+            data.table_number.strip() if data.order_type == "table" else None
         )
 
         order.payment_method = data.payment_method
@@ -898,24 +830,16 @@ def adminUpdateOrder(order_id: str, data: AdminOrderUpdate, db: Session):
     except SQLAlchemyError:
         db.rollback()
         raise HTTPException(
-            status_code=500,
-            detail="Error al actualizar el pedido administrativo"
+            status_code=500, detail="Error al actualizar el pedido administrativo"
         )
 
 
 def getAllOrders(db: Session):
     try:
-        return (
-            db.query(Order)
-            .order_by(Order.created_at.desc())
-            .all()
-        )
+        return db.query(Order).order_by(Order.created_at.desc()).all()
 
     except SQLAlchemyError:
-        raise HTTPException(
-            status_code=500,
-            detail="Error al obtener las órdenes"
-        )
+        raise HTTPException(status_code=500, detail="Error al obtener las órdenes")
 
 
 def adminGetOrders(
@@ -925,7 +849,7 @@ def adminGetOrders(
     status: str | None = None,
     order_type: str | None = None,
     order_source: str | None = None,
-    sort: str = "newest"
+    sort: str = "newest",
 ):
     try:
         # -----------------------------------------
@@ -933,15 +857,11 @@ def adminGetOrders(
         # -----------------------------------------
 
         if page < 1:
-            raise HTTPException(
-                status_code=400,
-                detail="La página debe ser mayor a 0"
-            )
+            raise HTTPException(status_code=400, detail="La página debe ser mayor a 0")
 
         if limit < 1 or limit > 50:
             raise HTTPException(
-                status_code=400,
-                detail="El límite debe estar entre 1 y 50"
+                status_code=400, detail="El límite debe estar entre 1 y 50"
             )
 
         # -----------------------------------------
@@ -955,32 +875,22 @@ def adminGetOrders(
         # -----------------------------------------
 
         if status:
-            query = query.filter(
-                Order.status == status
-            )
+            query = query.filter(Order.status == status)
 
         if order_type:
-            query = query.filter(
-                Order.order_type == order_type
-            )
+            query = query.filter(Order.order_type == order_type)
 
         if order_source:
-            query = query.filter(
-                Order.order_source == order_source
-            )
+            query = query.filter(Order.order_source == order_source)
 
         # -----------------------------------------
         # 4. Ordenamiento
         # -----------------------------------------
 
         if sort == "oldest":
-            query = query.order_by(
-                Order.created_at.asc()
-            )
+            query = query.order_by(Order.created_at.asc())
         else:
-            query = query.order_by(
-                Order.created_at.desc()
-            )
+            query = query.order_by(Order.created_at.desc())
 
         # -----------------------------------------
         # 5. Paginación
@@ -1005,7 +915,7 @@ def adminGetOrders(
             "page": page,
             "limit": limit,
             "total": total,
-            "total_pages": total_pages
+            "total_pages": total_pages,
         }
 
     except HTTPException:
@@ -1013,8 +923,7 @@ def adminGetOrders(
 
     except SQLAlchemyError:
         raise HTTPException(
-            status_code=500,
-            detail="Error al obtener las órdenes administrativas"
+            status_code=500, detail="Error al obtener las órdenes administrativas"
         )
 
 
@@ -1024,38 +933,26 @@ def getMyOrders(
     page: int = 1,
     limit: int = 10,
     status: str | None = None,
-    sort: str = "newest"
+    sort: str = "newest",
 ):
     try:
         if page < 1:
-            raise HTTPException(
-                status_code=400,
-                detail="La página debe ser mayor a 0"
-            )
+            raise HTTPException(status_code=400, detail="La página debe ser mayor a 0")
 
         if limit < 1 or limit > 50:
             raise HTTPException(
-                status_code=400,
-                detail="El límite debe estar entre 1 y 50"
+                status_code=400, detail="El límite debe estar entre 1 y 50"
             )
 
-        query = db.query(Order).filter(
-            Order.user_id == user_id
-        )
+        query = db.query(Order).filter(Order.user_id == user_id)
 
         if status:
-            query = query.filter(
-                Order.status == status
-            )
+            query = query.filter(Order.status == status)
 
         if sort == "oldest":
-            query = query.order_by(
-                Order.created_at.asc()
-            )
+            query = query.order_by(Order.created_at.asc())
         else:
-            query = query.order_by(
-                Order.created_at.desc()
-            )
+            query = query.order_by(Order.created_at.desc())
 
         total = query.count()
         total_pages = ceil(total / limit) if total > 0 else 0
@@ -1071,7 +968,7 @@ def getMyOrders(
             "page": page,
             "limit": limit,
             "total": total,
-            "total_pages": total_pages
+            "total_pages": total_pages,
         }
 
     except HTTPException:
@@ -1079,22 +976,16 @@ def getMyOrders(
 
     except SQLAlchemyError:
         raise HTTPException(
-            status_code=500,
-            detail="Error al obtener los pedidos del usuario"
+            status_code=500, detail="Error al obtener los pedidos del usuario"
         )
 
 
 def getOrderById(idOrder, db: Session):
     try:
-        order = db.query(Order).filter(
-            Order.id == idOrder
-        ).first()
+        order = db.query(Order).filter(Order.id == idOrder).first()
 
         if not order:
-            raise HTTPException(
-                status_code=404,
-                detail="Orden no encontrada"
-            )
+            raise HTTPException(status_code=404, detail="Orden no encontrada")
 
         # Forzamos la carga de los items
         order.items
@@ -1105,23 +996,15 @@ def getOrderById(idOrder, db: Session):
         raise
 
     except SQLAlchemyError:
-        raise HTTPException(
-            status_code=500,
-            detail="Error al obtener la orden"
-        )
+        raise HTTPException(status_code=500, detail="Error al obtener la orden")
 
 
 def updateOrderStatus(idOrder, status, db: Session):
     try:
-        order = db.query(Order).filter(
-            Order.id == idOrder
-        ).first()
+        order = db.query(Order).filter(Order.id == idOrder).first()
 
         if not order:
-            raise HTTPException(
-                status_code=404,
-                detail="Pedido no encontrado"
-            )
+            raise HTTPException(status_code=404, detail="Pedido no encontrado")
 
         order.status = status
         touch_order(order)
@@ -1131,7 +1014,7 @@ def updateOrderStatus(idOrder, status, db: Session):
 
         return {
             "message": "Estado del pedido actualizado correctamente",
-            "order": order
+            "order": order,
         }
 
     except HTTPException:
@@ -1141,22 +1024,16 @@ def updateOrderStatus(idOrder, status, db: Session):
     except SQLAlchemyError:
         db.rollback()
         raise HTTPException(
-            status_code=500,
-            detail="Error al actualizar el estado del pedido"
+            status_code=500, detail="Error al actualizar el estado del pedido"
         )
 
 
 def updateOrderPaymentStatus(idOrder, payment_status, db: Session):
     try:
-        order = db.query(Order).filter(
-            Order.id == idOrder
-        ).first()
+        order = db.query(Order).filter(Order.id == idOrder).first()
 
         if not order:
-            raise HTTPException(
-                status_code=404,
-                detail="Pedido no encontrado"
-            )
+            raise HTTPException(status_code=404, detail="Pedido no encontrado")
 
         order.payment_status = payment_status
         touch_order(order)
@@ -1164,10 +1041,7 @@ def updateOrderPaymentStatus(idOrder, payment_status, db: Session):
         db.commit()
         db.refresh(order)
 
-        return {
-            "message": "Estado del pago actualizado correctamente",
-            "order": order
-        }
+        return {"message": "Estado del pago actualizado correctamente", "order": order}
 
     except HTTPException:
         db.rollback()
@@ -1176,53 +1050,39 @@ def updateOrderPaymentStatus(idOrder, payment_status, db: Session):
     except SQLAlchemyError:
         db.rollback()
         raise HTTPException(
-            status_code=500,
-            detail="Error al actualizar el estado del pago"
+            status_code=500, detail="Error al actualizar el estado del pago"
         )
 
 
-def updateOrderItemNotes(
-    order_id,
-    item_id,
-    unit_number,
-    user_id,
-    notes,
-    db: Session
-):
+def updateOrderItemNotes(order_id, item_id, unit_number, user_id, notes, db: Session):
     try:
-        order = db.query(Order).filter(
-            Order.id == order_id,
-            Order.user_id == user_id
-        ).first()
+        order = (
+            db.query(Order)
+            .filter(Order.id == order_id, Order.user_id == user_id)
+            .first()
+        )
 
         if not order:
-            raise HTTPException(
-                status_code=404,
-                detail="Pedido no encontrado"
-            )
+            raise HTTPException(status_code=404, detail="Pedido no encontrado")
 
         if order.status != "pending":
             raise HTTPException(
-                status_code=400,
-                detail="Solo se pueden modificar pedidos pendientes"
+                status_code=400, detail="Solo se pueden modificar pedidos pendientes"
             )
 
-        order_item = db.query(OrderItem).filter(
-            OrderItem.id == item_id,
-            OrderItem.order_id == order.id
-        ).first()
+        order_item = (
+            db.query(OrderItem)
+            .filter(OrderItem.id == item_id, OrderItem.order_id == order.id)
+            .first()
+        )
 
         if not order_item:
             raise HTTPException(
-                status_code=404,
-                detail="Producto del pedido no encontrado"
+                status_code=404, detail="Producto del pedido no encontrado"
             )
 
         if unit_number < 1 or unit_number > order_item.quantity:
-            raise HTTPException(
-                status_code=400,
-                detail="Número de unidad inválido"
-            )
+            raise HTTPException(status_code=400, detail="Número de unidad inválido")
 
         observations = []
 
@@ -1233,20 +1093,15 @@ def updateOrderItemNotes(
                 if part.startswith("Unidad "):
                     try:
                         number_text, observation = part.split(": ", 1)
-                        number = int(
-                            number_text.replace("Unidad ", "")
-                        )
+                        number = int(number_text.replace("Unidad ", ""))
 
-                        observations.append(
-                            (number, observation)
-                        )
+                        observations.append((number, observation))
 
                     except ValueError:
                         continue
 
         updated_observations = {
-            number: observation
-            for number, observation in observations
+            number: observation for number, observation in observations
         }
 
         if notes and notes.strip():
@@ -1254,12 +1109,13 @@ def updateOrderItemNotes(
         else:
             updated_observations.pop(unit_number, None)
 
-        order_item.notes = " | ".join(
-            f"Unidad {number}: {observation}"
-            for number, observation in sorted(
-                updated_observations.items()
+        order_item.notes = (
+            " | ".join(
+                f"Unidad {number}: {observation}"
+                for number, observation in sorted(updated_observations.items())
             )
-        ) or None
+            or None
+        )
 
         # Las observaciones pertenecen a un artículo, pero también
         # modifican el pedido y deben actualizar su fecha.
@@ -1278,15 +1134,12 @@ def updateOrderItemNotes(
         db.rollback()
 
         raise HTTPException(
-            status_code=500,
-            detail="Error al actualizar la observación"
+            status_code=500, detail="Error al actualizar la observación"
         )
 
+
 def updateOrderNotesBulk(
-    order_id: str,
-    user_id: str,
-    data: OrderBulkNotesUpdate,
-    db: Session
+    order_id: str, user_id: str, data: OrderBulkNotesUpdate, db: Session
 ):
     try:
         # -----------------------------------------
@@ -1295,22 +1148,16 @@ def updateOrderNotesBulk(
 
         expected_date = data.expected_updated_at
 
-        expected_date_values = [
-            expected_date.strftime("%Y-%m-%d %H:%M:%S.%f")
-        ]
+        expected_date_values = [expected_date.strftime("%Y-%m-%d %H:%M:%S.%f")]
 
         if expected_date.microsecond == 0:
-            expected_date_values.append(
-                expected_date.strftime("%Y-%m-%d %H:%M:%S")
-            )
+            expected_date_values.append(expected_date.strftime("%Y-%m-%d %H:%M:%S"))
 
         # -----------------------------------------
         # 2. Reclamar atómicamente la modificación
         # -----------------------------------------
 
-        claim_time = datetime.now(timezone.utc).replace(
-            tzinfo=None
-        )
+        claim_time = datetime.now(timezone.utc).replace(tzinfo=None)
 
         result = db.execute(
             update(Order)
@@ -1318,9 +1165,7 @@ def updateOrderNotesBulk(
                 Order.id == order_id,
                 Order.user_id == user_id,
                 Order.status == "pending",
-                cast(Order.updated_at, String).in_(
-                    expected_date_values
-                )
+                cast(Order.updated_at, String).in_(expected_date_values),
             )
             .values(updated_at=claim_time)
             .execution_options(synchronize_session=False)
@@ -1329,16 +1174,14 @@ def updateOrderNotesBulk(
         if result.rowcount != 1:
             db.rollback()
 
-            current_order = db.query(Order).filter(
-                Order.id == order_id,
-                Order.user_id == user_id
-            ).first()
+            current_order = (
+                db.query(Order)
+                .filter(Order.id == order_id, Order.user_id == user_id)
+                .first()
+            )
 
             if not current_order:
-                raise HTTPException(
-                    status_code=404,
-                    detail="Pedido no encontrado"
-                )
+                raise HTTPException(status_code=404, detail="Pedido no encontrado")
 
             if current_order.status != "pending":
                 raise HTTPException(
@@ -1346,7 +1189,7 @@ def updateOrderNotesBulk(
                     detail=(
                         "El pedido ya no está pendiente y no "
                         "se pueden modificar sus observaciones."
-                    )
+                    ),
                 )
 
             raise HTTPException(
@@ -1355,23 +1198,21 @@ def updateOrderNotesBulk(
                     "El pedido fue modificado mientras estabas "
                     "editando. No se guardaron tus cambios. "
                     "Actualizá la información y volvé a intentarlo."
-                )
+                ),
             )
 
         # -----------------------------------------
         # 3. Sincronizar el pedido
         # -----------------------------------------
 
-        order = db.query(Order).filter(
-            Order.id == order_id,
-            Order.user_id == user_id
-        ).first()
+        order = (
+            db.query(Order)
+            .filter(Order.id == order_id, Order.user_id == user_id)
+            .first()
+        )
 
         if not order:
-            raise HTTPException(
-                status_code=404,
-                detail="Pedido no encontrado"
-            )
+            raise HTTPException(status_code=404, detail="Pedido no encontrado")
 
         # -----------------------------------------
         # 4. Validar artículos y unidades
@@ -1381,27 +1222,21 @@ def updateOrderNotesBulk(
 
         if len(item_ids) != len(set(item_ids)):
             raise HTTPException(
-                status_code=400,
-                detail="Hay artículos duplicados en la solicitud."
+                status_code=400, detail="Hay artículos duplicados en la solicitud."
             )
 
-        order_items = db.query(OrderItem).filter(
-            OrderItem.order_id == order_id,
-            OrderItem.id.in_(item_ids)
-        ).all()
+        order_items = (
+            db.query(OrderItem)
+            .filter(OrderItem.order_id == order_id, OrderItem.id.in_(item_ids))
+            .all()
+        )
 
-        items_by_id = {
-            item.id: item
-            for item in order_items
-        }
+        items_by_id = {item.id: item for item in order_items}
 
         if len(items_by_id) != len(item_ids):
             raise HTTPException(
                 status_code=400,
-                detail=(
-                    "Uno o más artículos no pertenecen "
-                    "a este pedido."
-                )
+                detail=("Uno o más artículos no pertenecen " "a este pedido."),
             )
 
         # -----------------------------------------
@@ -1422,36 +1257,23 @@ def updateOrderNotesBulk(
                         continue
 
                     try:
-                        number_text, observation = part.split(
-                            ": ", 1
-                        )
+                        number_text, observation = part.split(": ", 1)
 
-                        number = int(
-                            number_text.replace("Unidad ", "")
-                        )
+                        number = int(number_text.replace("Unidad ", ""))
 
-                        if (
-                            1 <= number <= order_item.quantity
-                            and observation.strip()
-                        ):
+                        if 1 <= number <= order_item.quantity and observation.strip():
                             observations[number] = observation.strip()
 
                     except ValueError:
                         continue
 
             # Validar que no haya unidades repetidas.
-            unit_numbers = [
-                unit.unit_number
-                for unit in item_data.units
-            ]
+            unit_numbers = [unit.unit_number for unit in item_data.units]
 
             if len(unit_numbers) != len(set(unit_numbers)):
                 raise HTTPException(
                     status_code=400,
-                    detail=(
-                        "Hay números de unidad duplicados "
-                        "en un artículo."
-                    )
+                    detail=("Hay números de unidad duplicados " "en un artículo."),
                 )
 
             # Actualizar cada observación recibida.
@@ -1464,23 +1286,22 @@ def updateOrderNotesBulk(
                             f"La unidad {unit.unit_number} "
                             f"no existe en el artículo "
                             f"'{order_item.product_name}'."
-                        )
+                        ),
                     )
 
                 if unit.notes and unit.notes.strip():
-                    observations[unit.unit_number] = (
-                        unit.notes.strip()
-                    )
+                    observations[unit.unit_number] = unit.notes.strip()
                 else:
                     observations.pop(unit.unit_number, None)
 
             # Reconstruir el formato actual de almacenamiento.
-            order_item.notes = " | ".join(
-                f"Unidad {number}: {observation}"
-                for number, observation in sorted(
-                    observations.items()
+            order_item.notes = (
+                " | ".join(
+                    f"Unidad {number}: {observation}"
+                    for number, observation in sorted(observations.items())
                 )
-            ) or None
+                or None
+            )
 
         # -----------------------------------------
         # 6. Registrar y guardar la modificación
@@ -1504,52 +1325,40 @@ def updateOrderNotesBulk(
         db.rollback()
 
         raise HTTPException(
-            status_code=500,
-            detail="Error al actualizar las observaciones del pedido"
+            status_code=500, detail="Error al actualizar las observaciones del pedido"
         )
 
-def cancelOrder(
-    order_id,
-    user_id,
-    db: Session
-):
+
+def cancelOrder(order_id, user_id, db: Session):
     try:
-        cancel_time = datetime.now(timezone.utc).replace(
-            tzinfo=None
-        )
+        cancel_time = datetime.now(timezone.utc).replace(tzinfo=None)
 
         result = db.execute(
             update(Order)
             .where(
                 Order.id == order_id,
                 Order.user_id == user_id,
-                Order.status == "pending"
+                Order.status == "pending",
             )
-            .values(
-                status="cancelled",
-                updated_at=cancel_time
-            )
+            .values(status="cancelled", updated_at=cancel_time)
             .execution_options(synchronize_session=False)
         )
 
         if result.rowcount != 1:
             db.rollback()
 
-            order = db.query(Order).filter(
-                Order.id == order_id,
-                Order.user_id == user_id
-            ).first()
+            order = (
+                db.query(Order)
+                .filter(Order.id == order_id, Order.user_id == user_id)
+                .first()
+            )
 
             if not order:
-                raise HTTPException(
-                    status_code=404,
-                    detail="Pedido no encontrado"
-                )
+                raise HTTPException(status_code=404, detail="Pedido no encontrado")
 
             if order.status == "cancelled":
                 raise HTTPException(
-                    status_code=400,
-                    detail="El pedido ya está cancelado"
+                    status_code=400, detail="El pedido ya está cancelado"
                 )
 
             raise HTTPException(
@@ -1558,15 +1367,16 @@ def cancelOrder(
                     "El pedido ya no está pendiente y no puede "
                     "ser cancelado. Actualizá la información "
                     "para consultar su estado actual."
-                )
+                ),
             )
 
         db.commit()
 
-        order = db.query(Order).filter(
-            Order.id == order_id,
-            Order.user_id == user_id
-        ).first()
+        order = (
+            db.query(Order)
+            .filter(Order.id == order_id, Order.user_id == user_id)
+            .first()
+        )
 
         return order
 
@@ -1577,7 +1387,4 @@ def cancelOrder(
     except SQLAlchemyError:
         db.rollback()
 
-        raise HTTPException(
-            status_code=500,
-            detail="Error al cancelar el pedido"
-        )
+        raise HTTPException(status_code=500, detail="Error al cancelar el pedido")

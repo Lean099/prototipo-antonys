@@ -42,13 +42,12 @@ const ShippingSelector = () => {
         longitude: formData.longitude === '' ? null : Number(formData.longitude),
       };
       delete payload.id;
-      console.log(payload);
       const res = await axios.post(`${API_URL}/address/createAddress/${user.id}`, payload); // devuelve {"message": "", "address": {}}
       setSelectedAddress(res.data.address.id); // Selecciono la dirección recién creada
       // Refetch para sincronizar Zustand con la DB
       const addressesResponse = await axios.get(`${API_URL}/user/getUserAddresses/${user.id}`);
-      console.log(addressesResponse.data);
       setAddresses(addressesResponse.data);
+      setShowForm(false);
     } catch (error) {
       console.error(error);
 
@@ -58,14 +57,6 @@ const ShippingSelector = () => {
         console.error('Error inesperado');
       }
     }
-
-    /*addAddress({
-      ...formData,
-
-      id: Date.now(),
-    });*/
-
-    setShowForm(false);
   };
 
   useEffect(() => {
@@ -110,8 +101,6 @@ const ShippingSelector = () => {
       >
         ¿Cómo querés recibir tu pedido?
       </h3>
-
-      {/* OPTIONS */}
 
       {/* OPTIONS */}
 

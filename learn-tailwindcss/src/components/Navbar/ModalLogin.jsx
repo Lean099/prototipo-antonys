@@ -118,11 +118,26 @@ const ModalLogin = () => {
             {/* BOTÓN */}
             <button className="btn btn-primary w-full mt-2">Iniciar sesión</button>
           </form>
-          <div className="text-center mt-4">
-            <span className="text-sm">¿No tenés cuenta?</span>
-            <button type="button" className="btn btn-link btn-sm text-base-content" onClick={() => openModal('signup')}>
-              Registrate
+          <div className="flex flex-col items-center gap-2 mt-4">
+            <button
+              type="button"
+              className="btn btn-link btn-sm text-base-content"
+              onClick={() => openModal('forgotPassword')}
+            >
+              ¿Olvidaste tu contraseña?
             </button>
+
+            <div className="text-center">
+              <span className="text-sm">¿No tenés cuenta?</span>
+
+              <button
+                type="button"
+                className="btn btn-link btn-sm text-base-content"
+                onClick={() => openModal('signup')}
+              >
+                Registrate
+              </button>
+            </div>
           </div>
 
           {/* FOOTER */}
