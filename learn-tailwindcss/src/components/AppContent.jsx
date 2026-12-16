@@ -26,6 +26,7 @@ import OrderDetailModal from './OrderDetailModal';
 import AdminOrders from './admin/pages/AdminOrders';
 import ResetPassword from './ResetPassword/ResetPassword';
 import ModalForgotPassword from './Navbar/ModalForgotPassword';
+import ToastContainer from '../components/Toast/ToastContainer';
 
 const AppContent = () => {
   const location = useLocation();
@@ -39,17 +40,52 @@ const AppContent = () => {
         <Route
           path="/admin/*"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={['employee', 'admin']}>
               <AdminLayout />
             </ProtectedRoute>
           }
         >
           <Route index element={<Dashboard />} />
-          <Route path="orders" element={<AdminOrders />} />
-          <Route path="products" element={<Products />} />
-          <Route path="categories" element={<Categories />} />
-          <Route path="users" element={<Users />} />
-          <Route path="settings" element={<Settings />} />
+          <Route
+            path="orders"
+            element={
+              <ProtectedRoute allowedRoles={['employee', 'admin']}>
+                <AdminOrders />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="products"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <Products />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="categories"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <Categories />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="users"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <Users />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="settings"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <Settings />
+              </ProtectedRoute>
+            }
+          />
         </Route>
         <Route path="/" element={<Home />} />
         <Route path="/reset-password" element={<ResetPassword />} />
@@ -58,7 +94,7 @@ const AppContent = () => {
         <Route
           path="/perfil"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={['customer']}>
               <Profile />
             </ProtectedRoute>
           }
@@ -66,7 +102,7 @@ const AppContent = () => {
         <Route
           path="/pedidos"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={['customer']}>
               <Orders />
             </ProtectedRoute>
           }
@@ -86,6 +122,7 @@ const AppContent = () => {
       <UserModal />
       <ScrollToTop />
       <OrderDetailModal />
+      <ToastContainer />
     </>
   );
 };

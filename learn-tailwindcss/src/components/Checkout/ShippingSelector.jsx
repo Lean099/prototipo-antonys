@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { MapPin, Store, Utensils, Plus, CheckCircle2 } from 'lucide-react';
-import axios from 'axios';
+import api from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 
 import { useCheckoutStore } from '../../store/useCheckoutStore';
@@ -10,7 +10,6 @@ import { useThemeStore } from '../../store/useThemeStore';
 import AddressForm from '../address/AddressForm';
 
 const ShippingSelector = () => {
-  const API_URL = import.meta.env.VITE_API_URL;
   const {
     deliveryOption,
     setDeliveryOption,
@@ -42,20 +41,14 @@ const ShippingSelector = () => {
         longitude: formData.longitude === '' ? null : Number(formData.longitude),
       };
       delete payload.id;
-      const res = await axios.post(`${API_URL}/address/createAddress/${user.id}`, payload); // devuelve {"message": "", "address": {}}
+      const res = await api.post('/address/createAddress', payload); // devuelve {"message": "", "address": {}}
       setSelectedAddress(res.data.address.id); // Selecciono la dirección recién creada
       // Refetch para sincronizar Zustand con la DB
-      const addressesResponse = await axios.get(`${API_URL}/user/getUserAddresses/${user.id}`);
+      const addressesResponse = await api.get('/user/getUserAddresses');
       setAddresses(addressesResponse.data);
       setShowForm(false);
     } catch (error) {
-      console.error(error);
-
-      if (axios.isAxiosError(error)) {
-        console.error(error.response?.data?.detail || 'Error al guardar la dirección');
-      } else {
-        console.error('Error inesperado');
-      }
+      console.error(error.response?.data?.detail || 'Error al guardar la dirección');
     }
   };
 
@@ -64,7 +57,7 @@ const ShippingSelector = () => {
 
     const getAddresses = async () => {
       try {
-        const response = await axios.get(`${API_URL}/user/getUserAddresses/${user.id}`);
+        const response = await api.get('/user/getUserAddresses');
 
         setAddresses(response.data);
       } catch (error) {

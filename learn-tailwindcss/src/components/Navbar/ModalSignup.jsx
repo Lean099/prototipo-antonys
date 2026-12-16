@@ -1,10 +1,8 @@
-import axios from 'axios';
 import { useState } from 'react';
-import { useAuthStore } from '../../store/authStore';
+import api from '../../services/api';
 import { useModalStore } from '../../store/useModalStore';
 
 const ModalSignUp = () => {
-  const API_URL = import.meta.env.VITE_API_URL;
   const [formData, setFormData] = useState({
     username: '',
     email: '',
@@ -12,7 +10,6 @@ const ModalSignUp = () => {
     phone: '',
   });
 
-  const login = useAuthStore((state) => state.login);
   const activeModal = useModalStore((state) => state.activeModal);
   const closeModal = useModalStore((state) => state.closeModal);
   const openModal = useModalStore((state) => state.openModal);
@@ -40,13 +37,14 @@ const ModalSignUp = () => {
     e.preventDefault();
 
     try {
-      console.log(formData);
-      const response = await axios.post(`${API_URL}/auth/register`, formData);
+      const response = await api.post('/auth/register', formData);
 
-      login(response.data);
+      console.log('Usuario registrado correctamente:', response.data);
+
       closeAndClear();
+      openModal('login');
     } catch (error) {
-      console.log('Error al crear usuario: ', error);
+      console.log('Error al crear usuario:', error.response?.data || error);
     }
   };
 

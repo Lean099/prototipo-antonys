@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import axios from 'axios';
+import api from '../../services/api';
 import { useModalStore } from '../../store/useModalStore';
 
 const ResetPassword = () => {
@@ -11,7 +11,6 @@ const ResetPassword = () => {
   const token = searchParams.get('token');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState('');
-  const API_URL = import.meta.env.VITE_API_URL;
   const openModal = useModalStore((state) => state.openModal);
 
   const handleSubmit = async (e) => {
@@ -37,7 +36,7 @@ const ResetPassword = () => {
     try {
       setLoading(true);
 
-      await axios.post(`${API_URL}/auth/reset-password`, {
+      await api.post('/auth/reset-password', {
         token,
         new_password: password,
       });

@@ -1,10 +1,8 @@
 import { useEffect, useState, useCallback } from 'react';
-import axios from 'axios';
-import { useAuthStore } from '../store/authStore';
+import api from '../services/api';
 import { useModalStore } from '../store/useModalStore';
 
 const Orders = () => {
-  const user = useAuthStore((state) => state.user);
   const openModal = useModalStore((state) => state.openModal);
 
   const [orders, setOrders] = useState([]);
@@ -21,16 +19,11 @@ const Orders = () => {
   const ordersPerPage = 10;
 
   const getOrders = useCallback(async () => {
-    if (!user?.id) {
-      setLoading(false);
-      return;
-    }
-
     try {
       setLoading(true);
       setError(null);
 
-      const response = await axios.get(`${import.meta.env.VITE_API_URL}/orders/getMyOrders/${user.id}`, {
+      const response = await api.get('/orders/getMyOrders', {
         params: {
           page: currentPage,
           limit: ordersPerPage,
@@ -55,7 +48,7 @@ const Orders = () => {
     } finally {
       setLoading(false);
     }
-  }, [user?.id, currentPage, statusFilter, sortOrder]);
+  }, [currentPage, statusFilter, sortOrder]);
 
   useEffect(() => {
     getOrders();

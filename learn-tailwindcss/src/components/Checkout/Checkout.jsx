@@ -1,4 +1,4 @@
-import axios from 'axios';
+import api from '../../services/api';
 import { useEffect, useState } from 'react';
 
 import ShippingSelector from './ShippingSelector';
@@ -105,7 +105,6 @@ const Checkout = () => {
     });
 
     const payload = {
-      user_id: user.id,
       order_type: deliveryOption,
       address_id: deliveryOption === 'delivery' ? selectedAddressId : null,
       payment_method: paymentMethodMap[paymentMethodsOption],
@@ -116,9 +115,7 @@ const Checkout = () => {
     try {
       setIsCreatingOrder(true);
 
-      const API_URL = import.meta.env.VITE_API_URL;
-
-      const response = await axios.post(`${API_URL}/orders/createOrder`, payload);
+      const response = await api.post('/orders/createOrder', payload);
 
       setCreatedOrder(response.data);
 
@@ -127,9 +124,7 @@ const Checkout = () => {
     } catch (error) {
       console.error('ERROR AL CREAR LA ORDEN:', error);
 
-      if (axios.isAxiosError(error)) {
-        console.error(error.response?.data?.detail || 'Error al crear la orden');
-      }
+      console.error(error.response?.data?.detail || 'Error al crear la orden');
     } finally {
       setIsCreatingOrder(false);
     }

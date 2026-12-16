@@ -1,15 +1,12 @@
 import { useState } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import { useModalStore } from '../store/useModalStore';
-import { useAuthStore } from '../store/authStore';
 
 const OrderDetailModal = () => {
   const activeModal = useModalStore((state) => state.activeModal);
   const modalData = useModalStore((state) => state.modalData);
   const closeModal = useModalStore((state) => state.closeModal);
   const setModalData = useModalStore((state) => state.setModalData);
-
-  const user = useAuthStore((state) => state.user);
 
   const [editingNotes, setEditingNotes] = useState(false);
   const [notes, setNotes] = useState({});
@@ -212,15 +209,7 @@ const OrderDetailModal = () => {
         })),
       };
 
-      const response = await axios.put(
-        `${import.meta.env.VITE_API_URL}/orders/updateOrderNotesBulk/${order.id}`,
-        payload,
-        {
-          params: {
-            user_id: user.id,
-          },
-        },
-      );
+      const response = await api.put(`/orders/updateOrderNotesBulk/${order.id}`, payload);
 
       // Actualizar el pedido dentro de Zustand.
       setModalData({
@@ -247,11 +236,7 @@ const OrderDetailModal = () => {
       setCancelling(true);
       setCancelError(null);
 
-      await axios.put(`${import.meta.env.VITE_API_URL}/orders/cancelOrder/${order.id}`, null, {
-        params: {
-          user_id: user.id,
-        },
-      });
+      await api.put(`/orders/cancelOrder/${order.id}`);
 
       await modalData?.onUpdated?.();
 

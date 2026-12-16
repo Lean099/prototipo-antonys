@@ -1,10 +1,8 @@
-import axios from 'axios';
+import api from '../../services/api';
 import { useState } from 'react';
 import { useModalStore } from '../../store/useModalStore';
 
 const ModalForgotPassword = () => {
-  const API_URL = import.meta.env.VITE_API_URL;
-
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
@@ -23,7 +21,7 @@ const ModalForgotPassword = () => {
     try {
       setLoading(true);
 
-      const response = await axios.post(`${API_URL}/auth/forgot-password`, { email });
+      const response = await api.post('/auth/forgot-password', { email });
 
       setMessage(response.data.message);
     } catch (error) {

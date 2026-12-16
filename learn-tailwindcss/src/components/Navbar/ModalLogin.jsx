@@ -1,5 +1,5 @@
-import axios from 'axios';
 import { useState } from 'react';
+import api from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { useCheckoutStore } from '../../store/useCheckoutStore';
 import { useModalStore } from '../../store/useModalStore';
@@ -40,19 +40,27 @@ const ModalLogin = () => {
     e.preventDefault();
 
     try {
-      const response = await axios.post(`${API_URL}/auth/login`, formData);
+      const response = await api.post('/auth/login', formData);
 
       login(response.data);
-      console.log('Usuario logueado con éxito', response.data);
-      if (response.data) {
-        // realizar otras acciones después del inicio de sesión
-        const res = await axios.get(`${API_URL}/user/getUserAddresses/${response.data.id}`);
-        setAddresses(res.data);
-        console.log(useCheckoutStore.getState().addresses); // Verificar el estado actualizado de direcciones
-      }
+
+      const { user } = response.data;
+
+      console.log('Usuario logueado con éxito', user);
+
       closeAndClear();
+
+      if (user.role === 'customer') {
+        try {
+          const res = await api.post('/address/getAddresses', {});
+
+          setAddresses(res.data);
+        } catch (error) {
+          console.log('Error al obtener las direcciones:', error.response?.data || error);
+        }
+      }
     } catch (error) {
-      console.log('Hubo un error al loguearse', error);
+      console.log('Hubo un error al iniciar sesión:', error.response?.data || error);
     }
   };
 
