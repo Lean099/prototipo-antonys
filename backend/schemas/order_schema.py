@@ -4,36 +4,20 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, model_validator
 
-from schemas.order_item_schema import (
-    OrderItemCreate,
-    OrderItemResponse
-)
+from schemas.order_item_schema import OrderItemCreate, OrderItemResponse
 
 
 class OrderCreate(BaseModel):
-    user_id: str
-
-    order_type: Literal[
-        "delivery",
-        "pickup",
-        "table"
-    ]
+    order_type: Literal["delivery", "pickup", "table"]
 
     address_id: Optional[str] = None
 
     # Solo utilizado para pedidos de mesa
     table_number: Optional[str] = None
 
-    payment_method: Literal[
-        "cash",
-        "transfer",
-        "mercado_pago"
-    ]
+    payment_method: Literal["cash", "transfer", "mercado_pago"]
 
-    items: list[OrderItemCreate] = Field(
-        ...,
-        min_length=1
-    )
+    items: list[OrderItemCreate] = Field(..., min_length=1)
 
     notes: Optional[str] = None
 
@@ -91,7 +75,6 @@ class OrderItemNotesUpdate(BaseModel):
     notes: Optional[str] = None
 
 
-
 from pydantic import model_validator
 
 
@@ -102,64 +85,34 @@ class AdminOrderCreate(BaseModel):
 
     # Datos para identificar al cliente en este pedido.
     # Especialmente útiles para pedidos ocasionales.
-    customer_name: Optional[str] = Field(
-        default=None,
-        max_length=30
-    )
-    customer_phone: Optional[str] = Field(
-        default=None,
-        max_length=20
-    )
-    customer_email: Optional[str] = Field(
-        default=None,
-        max_length=100
-    )
+    customer_name: Optional[str] = Field(default=None, max_length=30)
+    customer_phone: Optional[str] = Field(default=None, max_length=20)
+    customer_email: Optional[str] = Field(default=None, max_length=100)
 
     order_type: Literal["delivery", "pickup", "table"]
 
     # Puede utilizarse una dirección guardada o una dirección manual.
     address_id: Optional[str] = None
-    delivery_street: Optional[str] = Field(
-        default=None,
-        max_length=120
-    )
-    delivery_number: Optional[str] = Field(
-        default=None,
-        max_length=20
-    )
+    delivery_street: Optional[str] = Field(default=None, max_length=120)
+    delivery_number: Optional[str] = Field(default=None, max_length=20)
     delivery_details: Optional[str] = None
-    delivery_neighborhood: Optional[str] = Field(
-        default=None,
-        max_length=100
-    )
+    delivery_neighborhood: Optional[str] = Field(default=None, max_length=100)
     delivery_latitude: Optional[float] = None
     delivery_longitude: Optional[float] = None
-    delivery_location_url: Optional[str] = Field(
-        default=None,
-        max_length=500
-    )
+    delivery_location_url: Optional[str] = Field(default=None, max_length=500)
 
-    table_number: Optional[str] = Field(
-        default=None,
-        max_length=10
-    )
+    table_number: Optional[str] = Field(default=None, max_length=10)
 
     payment_method: Literal["cash", "transfer", "mercado_pago"]
 
-    items: list[OrderItemCreate] = Field(
-        ...,
-        min_length=1
-    )
+    items: list[OrderItemCreate] = Field(..., min_length=1)
 
     notes: Optional[str] = None
 
-    
     @model_validator(mode="after")
     def validate_order_details(self):
         if self.order_type == "delivery":
-            has_saved_address = bool(
-                self.address_id and self.address_id.strip()
-            )
+            has_saved_address = bool(self.address_id and self.address_id.strip())
 
             has_manual_address = bool(
                 self.delivery_street
@@ -176,12 +129,9 @@ class AdminOrderCreate(BaseModel):
 
         if self.order_type == "table":
             if not self.table_number or not self.table_number.strip():
-                raise ValueError(
-                    "El pedido de mesa requiere un número de mesa."
-                )
+                raise ValueError("El pedido de mesa requiere un número de mesa.")
 
         return self
-
 
 
 class OrderStatusUpdate(BaseModel):
@@ -192,75 +142,40 @@ class OrderStatusUpdate(BaseModel):
         "ready",
         "on_the_way",
         "delivered",
-        "cancelled"
+        "cancelled",
     ]
 
 
 class OrderPaymentStatusUpdate(BaseModel):
-    payment_status: Literal[
-        "pending",
-        "paid",
-        "failed"
-    ]
+    payment_status: Literal["pending", "paid", "failed"]
 
 
 class AdminOrderUpdate(BaseModel):
     # Datos para identificar al cliente en este pedido.
-    customer_name: Optional[str] = Field(
-        default=None,
-        max_length=30
-    )
-    customer_phone: Optional[str] = Field(
-        default=None,
-        max_length=20
-    )
-    customer_email: Optional[str] = Field(
-        default=None,
-        max_length=100
-    )
+    customer_name: Optional[str] = Field(default=None, max_length=30)
+    customer_phone: Optional[str] = Field(default=None, max_length=20)
+    customer_email: Optional[str] = Field(default=None, max_length=100)
 
     order_type: Literal["delivery", "pickup", "table"]
 
     # Dirección guardada o manual.
     address_id: Optional[str] = None
 
-    delivery_street: Optional[str] = Field(
-        default=None,
-        max_length=120
-    )
-    delivery_number: Optional[str] = Field(
-        default=None,
-        max_length=20
-    )
+    delivery_street: Optional[str] = Field(default=None, max_length=120)
+    delivery_number: Optional[str] = Field(default=None, max_length=20)
     delivery_details: Optional[str] = None
-    delivery_neighborhood: Optional[str] = Field(
-        default=None,
-        max_length=100
-    )
+    delivery_neighborhood: Optional[str] = Field(default=None, max_length=100)
     delivery_latitude: Optional[float] = None
     delivery_longitude: Optional[float] = None
-    delivery_location_url: Optional[str] = Field(
-        default=None,
-        max_length=500
-    )
+    delivery_location_url: Optional[str] = Field(default=None, max_length=500)
 
-    table_number: Optional[str] = Field(
-        default=None,
-        max_length=10
-    )
+    table_number: Optional[str] = Field(default=None, max_length=10)
 
-    payment_method: Literal[
-        "cash",
-        "transfer",
-        "mercado_pago"
-    ]
+    payment_method: Literal["cash", "transfer", "mercado_pago"]
 
     # La lista representa todos los artículos que tendrá
     # el pedido después de la edición.
-    items: list[OrderItemCreate] = Field(
-        ...,
-        min_length=1
-    )
+    items: list[OrderItemCreate] = Field(..., min_length=1)
 
     notes: Optional[str] = None
 
@@ -269,9 +184,7 @@ class AdminOrderUpdate(BaseModel):
     @model_validator(mode="after")
     def validate_order_details(self):
         if self.order_type == "delivery":
-            has_saved_address = bool(
-                self.address_id and self.address_id.strip()
-            )
+            has_saved_address = bool(self.address_id and self.address_id.strip())
 
             has_manual_address = bool(
                 self.delivery_street
@@ -288,11 +201,10 @@ class AdminOrderUpdate(BaseModel):
 
         if self.order_type == "table":
             if not self.table_number or not self.table_number.strip():
-                raise ValueError(
-                    "El pedido de mesa requiere un número de mesa."
-                )
+                raise ValueError("El pedido de mesa requiere un número de mesa.")
 
         return self
+
 
 class OrderItemUnitNoteUpdate(BaseModel):
     unit_number: int = Field(ge=1)
@@ -302,15 +214,10 @@ class OrderItemUnitNoteUpdate(BaseModel):
 class OrderItemBulkNotesUpdate(BaseModel):
     item_id: str
 
-    units: list[OrderItemUnitNoteUpdate] = Field(
-        default_factory=list
-    )
+    units: list[OrderItemUnitNoteUpdate] = Field(default_factory=list)
 
 
 class OrderBulkNotesUpdate(BaseModel):
     expected_updated_at: datetime
 
-    items: list[OrderItemBulkNotesUpdate] = Field(
-        ...,
-        min_length=1
-    )
+    items: list[OrderItemBulkNotesUpdate] = Field(..., min_length=1)

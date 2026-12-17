@@ -40,5 +40,12 @@ class UpdateUser(BaseModel):
     email: Optional[str] = None
     phone: Optional[str] = None
     password: Optional[str] = None
+
+
+class AdminUpdateUser(BaseModel):
+    username: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    password: Optional[str] = None
     role: Optional[UserRole] = None
     is_active: Optional[bool] = None

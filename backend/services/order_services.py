@@ -35,16 +35,15 @@ def touch_order(order):
     order.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-def createOrder(data, db: Session):
+def createOrder(data, db: Session, current_user: User):
     try:
         # -----------------------------------------
         # 1. Verificar usuario
         # -----------------------------------------
 
-        user = db.query(User).filter(User.id == data.user_id).first()
+        # 1. Obtener usuario autenticado
 
-        if not user:
-            raise HTTPException(status_code=404, detail="Usuario no encontrado")
+        user = current_user
 
         # -----------------------------------------
         # 2. Verificar dirección
@@ -62,7 +61,7 @@ def createOrder(data, db: Session):
 
             address = (
                 db.query(Address)
-                .filter(Address.id == data.address_id, Address.user_id == data.user_id)
+                .filter(Address.id == data.address_id, Address.user_id == user.id)
                 .first()
             )
 
@@ -980,12 +979,18 @@ def getMyOrders(
         )
 
 
-def getOrderById(idOrder, db: Session):
+def getOrderById(idOrder, db: Session, current_user: User):
     try:
         order = db.query(Order).filter(Order.id == idOrder).first()
 
         if not order:
             raise HTTPException(status_code=404, detail="Orden no encontrada")
+
+        # Los clientes solamente pueden consultar sus propios pedidos
+        if current_user.role == "customer" and order.user_id != current_user.id:
+            raise HTTPException(
+                status_code=403, detail="No tenés permisos para consultar este pedido."
+            )
 
         # Forzamos la carga de los items
         order.items
@@ -1054,11 +1059,13 @@ def updateOrderPaymentStatus(idOrder, payment_status, db: Session):
         )
 
 
-def updateOrderItemNotes(order_id, item_id, unit_number, user_id, notes, db: Session):
+def updateOrderItemNotes(
+    order_id, item_id, unit_number, notes, db: Session, current_user: User
+):
     try:
         order = (
             db.query(Order)
-            .filter(Order.id == order_id, Order.user_id == user_id)
+            .filter(Order.id == order_id, Order.user_id == current_user.id)
             .first()
         )
 
@@ -1117,8 +1124,6 @@ def updateOrderItemNotes(order_id, item_id, unit_number, user_id, notes, db: Ses
             or None
         )
 
-        # Las observaciones pertenecen a un artículo, pero también
-        # modifican el pedido y deben actualizar su fecha.
         touch_order(order)
 
         db.commit()
@@ -1139,7 +1144,7 @@ def updateOrderItemNotes(order_id, item_id, unit_number, user_id, notes, db: Ses
 
 
 def updateOrderNotesBulk(
-    order_id: str, user_id: str, data: OrderBulkNotesUpdate, db: Session
+    order_id: str, data: OrderBulkNotesUpdate, db: Session, current_user: User
 ):
     try:
         # -----------------------------------------
@@ -1163,7 +1168,7 @@ def updateOrderNotesBulk(
             update(Order)
             .where(
                 Order.id == order_id,
-                Order.user_id == user_id,
+                Order.user_id == current_user.id,
                 Order.status == "pending",
                 cast(Order.updated_at, String).in_(expected_date_values),
             )
@@ -1176,7 +1181,7 @@ def updateOrderNotesBulk(
 
             current_order = (
                 db.query(Order)
-                .filter(Order.id == order_id, Order.user_id == user_id)
+                .filter(Order.id == order_id, Order.user_id == current_user.id)
                 .first()
             )
 
@@ -1207,7 +1212,7 @@ def updateOrderNotesBulk(
 
         order = (
             db.query(Order)
-            .filter(Order.id == order_id, Order.user_id == user_id)
+            .filter(Order.id == order_id, Order.user_id == current_user.id)
             .first()
         )
 
@@ -1329,7 +1334,7 @@ def updateOrderNotesBulk(
         )
 
 
-def cancelOrder(order_id, user_id, db: Session):
+def cancelOrder(order_id, db: Session, current_user: User):
     try:
         cancel_time = datetime.now(timezone.utc).replace(tzinfo=None)
 
@@ -1337,7 +1342,7 @@ def cancelOrder(order_id, user_id, db: Session):
             update(Order)
             .where(
                 Order.id == order_id,
-                Order.user_id == user_id,
+                Order.user_id == current_user.id,
                 Order.status == "pending",
             )
             .values(status="cancelled", updated_at=cancel_time)
@@ -1349,7 +1354,7 @@ def cancelOrder(order_id, user_id, db: Session):
 
             order = (
                 db.query(Order)
-                .filter(Order.id == order_id, Order.user_id == user_id)
+                .filter(Order.id == order_id, Order.user_id == current_user.id)
                 .first()
             )
 
@@ -1374,7 +1379,7 @@ def cancelOrder(order_id, user_id, db: Session):
 
         order = (
             db.query(Order)
-            .filter(Order.id == order_id, Order.user_id == user_id)
+            .filter(Order.id == order_id, Order.user_id == current_user.id)
             .first()
         )
 

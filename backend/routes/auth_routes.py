@@ -18,6 +18,9 @@ from services.password_reset_service import (
     invalidate_password_reset_token,
 )
 
+from dependencies.auth_dependencies import get_current_user
+from models.user_model import User
+
 from services.email_service import send_password_reset_email
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -71,3 +74,15 @@ def reset_password(
         )
 
     return {"message": "Tu contraseña fue restablecida correctamente."}
+
+
+@router.get("/me")
+def get_my_profile(current_user: User = Depends(get_current_user)):
+    return {
+        "id": current_user.id,
+        "username": current_user.username,
+        "email": current_user.email,
+        "phone": current_user.phone,
+        "role": current_user.role,
+        "is_active": current_user.is_active,
+    }
